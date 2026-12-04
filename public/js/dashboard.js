@@ -41,6 +41,7 @@
 
     let selectedMood = '';
     let toastTimer = null;
+    let reflectionHistory = [];
 
     /* ==========================
        UTIL
@@ -101,15 +102,33 @@
     }
 
     function readPoints() {
-        const value = Number(localStorage.getItem(POINTS_KEY) || 0);
-        return Number.isFinite(value) && value > 0 ? value : 0;
-    }
+    return Number(document.body.dataset.dbPoints || 0);
+}
 
-    function readHistory() {
-        const history = readJSON(historyKey, []);
-        return Array.isArray(history) ? history : [];
-    }
+function renderPoints() {
+    const points = readPoints();
+    const level = Math.floor(points / 100) + 1;
+    const into = points % 100;
 
+    setNumber($('statPoints'), points);
+
+    setText(
+        'statPointsNote',
+        'Level ' + level + ' · ' +
+        levelTitles[Math.min(level - 1, levelTitles.length - 1)]
+    );
+
+    setText('heroLevel', 'Level ' + level);
+
+    requestAnimationFrame(() => {
+        const xp = $('heroXp');
+        if (xp) xp.style.width = into + '%';
+    });
+}
+
+   function readHistory() {
+    return reflectionHistory;
+}
     function readProgress() {
         const value = readJSON(progressKey, {});
         return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -198,50 +217,65 @@
     /* ==========================
        STATISTIK & LEVEL
     ========================== */
-    function renderPoints() {
-        const points = readPoints();
-        const level = Math.floor(points / 100) + 1;
-        const into = points % 100;
+   
 
-        setNumber($('statPoints'), points);
-        setText('statPointsNote', 'Level ' + level + ' · ' + levelTitles[Math.min(level - 1, levelTitles.length - 1)]);
+ function renderGames() {
+    const played = Number(document.body.dataset.dbGames || 0);
 
-        setText('heroLevel', 'Level ' + level);
-        requestAnimationFrame(() => {
-            const xp = $('heroXp');
-            if (xp) xp.style.width = into + '%';
-        });
-    }
+    // Data bintang masih menggunakan penyimpanan Game Zone.
+    const stats = readJSON(STATS_KEY, {}) || {};
+    const stars = Object.values(stats.stars || {})
+        .reduce((sum, value) => sum + Number(value || 0), 0);
 
-    function renderGames() {
-        const stats = readJSON(STATS_KEY, {}) || {};
-        const played = Array.isArray(stats.played) ? stats.played.length : 0;
-        const stars = Object.values(stats.stars || {}).reduce((sum, v) => sum + Number(v || 0), 0);
+    setNumber($('statGames'), played);
+    setText('statStars', stars + ' bintang terkumpul');
+}
 
-        setNumber($('statGames'), played);
-        setText('statStars', stars + ' bintang terkumpul');
-    }
+  function renderChallenges() {
+    const challenge = Number(document.body.dataset.dbTantangan || 0);
+    const quiz = Number(document.body.dataset.dbKuis || 0);
 
-    function renderStreak() {
-        const dates = new Set(readHistory().map(item => item.date));
-        const cursor = new Date(todayKey + 'T00:00:00Z');
+    setNumber($('statChallenges'), quiz + challenge);
+    setText('statQuizDone', quiz);
+    setText('statChallengeDone', challenge);
+}
 
-        if (!dates.has(todayKey)) cursor.setUTCDate(cursor.getUTCDate() - 1);
+  function renderStreak() {
+    const dates = [...new Set(
+        reflectionHistory.map(item => item.date)
+    )].sort().reverse();
 
-        let streak = 0;
+    let streak = 0;
 
-        while (dates.has(cursor.toISOString().slice(0, 10))) {
-            streak++;
-            cursor.setUTCDate(cursor.getUTCDate() - 1);
+    if (dates.length) {
+        const today = new Date(todayKey + 'T00:00:00Z');
+        const latest = new Date(dates[0] + 'T00:00:00Z');
+
+        const daysSinceLatest = Math.round(
+            (today - latest) / 86400000
+        );
+
+        if (daysSinceLatest <= 1) {
+            let expected = latest;
+
+            for (const date of dates) {
+                const current = new Date(date + 'T00:00:00Z');
+
+                if (current.getTime() !== expected.getTime()) break;
+
+                streak++;
+                expected = new Date(expected.getTime() - 86400000);
+            }
         }
-
-        setNumber($('statStreak'), streak);
     }
+
+    setNumber($('statStreak'), streak);
+}
 
     /* ==========================
        PROGRES MATERI, KUIS, CHALLENGE
     ========================== */
-    function renderProgress() {
+      function renderProgress() {
         const p = readProgress();
 
         topicIds.forEach(topic => {
@@ -250,116 +284,167 @@
 
             const materi = !!p['materi:' + topic];
             const kuis = !!p['kuis:' + topic];
+            const tantangan = Object.keys(p).some(k =>
+                k.indexOf('challenge:') === 0 && p[k] && k.toLowerCase().includes(topic));
 
             el.textContent = (materi ? '✓ Materi selesai' : 'Materi belum selesai') +
-                ' · ' + (kuis ? '✓ Kuis selesai' : 'Kuis belum');
+                ' · ' + (kuis ? '✓ Kuis selesai' : 'Kuis belum') +
+                ' · ' + (tantangan ? '✓ Tantangan selesai' : 'Tantangan belum');
             el.classList.toggle('is-done', materi && kuis);
         });
     }
 
-    /* ==========================
-       TARGET
-    ========================== */
-    const checkboxes = [...document.querySelectorAll('.target-checkbox')];
+   /* ==========================
+   TARGET DATABASE
+========================== */
 
-    function readTargets() {
-        const value = readJSON(targetKey, {});
-        return value && typeof value === 'object' ? value : {};
-    }
+const checkboxes = [...document.querySelectorAll('.target-checkbox')];
+let dashboardTargets = [];
 
-    function renderTargets() {
-        const p = readProgress();
-
-        // Target default otomatis selesai berdasarkan progres nyata.
-        const auto = {
-            html: !!p['materi:html'],
-            quiz: !!p['kuis:html'],
-            challenge: Object.keys(p).some(k => k.indexOf('challenge:') === 0)
-        };
-
-        const saved = readTargets();
-        let changed = false;
-
-        checkboxes.forEach(box => {
-            const key = box.dataset.target;
-
-            if (auto[key] && saved[key] !== true) {
-                saved[key] = true; // simpan agar halaman Target & Refleksi ikut sinkron
-                changed = true;
+async function loadDashboardTargets() {
+    try {
+        const response = await fetch('/learning-targets', {
+            headers: {
+                'Accept': 'application/json'
             }
-
-            box.checked = saved[key] === true;
-            box.disabled = !!auto[key]; // yang selesai otomatis tidak bisa di-uncheck
         });
 
-        if (changed) {
-            try { localStorage.setItem(targetKey, JSON.stringify(saved)); } catch (error) { /* abaikan */ }
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Target gagal dimuat.');
         }
 
-        const custom = readJSON(customGoalKey, []);
-        const customList = Array.isArray(custom) ? custom : [];
+        dashboardTargets = Array.isArray(data.targets)
+            ? data.targets
+            : [];
 
-        const defaultDone = checkboxes.filter(box => box.checked).length;
-        const customDone = customList.filter(goal => goal && goal.completed).length;
+        renderTargets();
 
-        const completed = defaultDone + customDone;
-        const total = checkboxes.length + customList.length;
-        const percent = total ? Math.round(completed / total * 100) : 0;
-
-        setNumber($('targetCompleted'), completed);
-        setText('targetTotal', total);
-        setText('targetCounter', completed + ' dari ' + total + ' selesai');
-        setText('targetProgressText', percent + '%');
-
-        requestAnimationFrame(() => {
-            const bar = $('targetProgressBar');
-            const statBar = $('statTargetBar');
-            if (bar) bar.style.width = percent + '%';
-            if (statBar) statBar.style.width = percent + '%';
-        });
-
-        checkboxes.forEach(box => {
-            const item = box.closest('.target-item');
-            const tag = item ? item.querySelector('.target-tag') : null;
-
-            if (item) item.classList.toggle('completed', box.checked);
-            if (tag) {
-                tag.textContent = box.checked ? 'Selesai' : 'Prioritas';
-                tag.classList.toggle('done-tag', box.checked);
-                tag.classList.toggle('active-tag', !box.checked);
-            }
-        });
-
-        return { completed, total };
+    } catch (error) {
+        console.error(error);
+        showToast('Data target gagal dimuat dari database.');
     }
+}
+
+function renderTargets() {
+    const completed = dashboardTargets.filter(
+        target => target.completed
+    ).length;
+
+    const total = dashboardTargets.length;
+
+    const percent = total
+        ? Math.round(completed / total * 100)
+        : 0;
+
+    setNumber($('targetCompleted'), completed);
+    setText('targetTotal', total);
+    setText('targetCounter', completed + ' dari ' + total + ' selesai');
+    setText('targetProgressText', percent + '%');
+
+    requestAnimationFrame(() => {
+        const bar = $('targetProgressBar');
+        const statBar = $('statTargetBar');
+
+        if (bar) bar.style.width = percent + '%';
+        if (statBar) statBar.style.width = percent + '%';
+    });
 
     checkboxes.forEach(box => {
-        box.addEventListener('change', () => {
-            const current = readTargets();
-            current[box.dataset.target] = box.checked;
+        const target = dashboardTargets.find(
+            item => item.defaultKey === box.dataset.target
+        );
 
-            try {
-                localStorage.setItem(targetKey, JSON.stringify(current));
-            } catch (error) {
-                showToast('Target tidak dapat disimpan di browser.');
-                return;
-            }
+        if (!target) return;
 
-            const { completed, total } = renderTargets();
+        box.checked = target.completed;
+        box.disabled = false;
 
-            if (box.checked) {
-                const rect = box.getBoundingClientRect();
-                confetti(35, rect.left + rect.width / 2, rect.top + rect.height / 2);
-            }
+        const item = box.closest('.target-item');
+        const tag = item?.querySelector('.target-tag');
 
-            if (box.checked && completed === total) {
-                confetti(140);
-                showToast('Luar biasa! Semua targetmu selesai.');
-            } else {
-                showToast(box.checked ? 'Target ditandai selesai. Kerja bagus!' : 'Target dikembalikan ke daftar.');
-            }
-        });
+        if (item) {
+            item.classList.toggle('completed', target.completed);
+        }
+
+        if (tag) {
+            tag.textContent = target.completed ? 'Selesai' : 'Prioritas';
+            tag.classList.toggle('done-tag', target.completed);
+            tag.classList.toggle('active-tag', !target.completed);
+        }
+
+        box.dataset.targetId = target.id;
     });
+}
+
+checkboxes.forEach(box => {
+    box.addEventListener('change', async () => {
+        const target = dashboardTargets.find(
+            item => String(item.id) === String(box.dataset.targetId)
+        );
+
+        if (!target) {
+            showToast('Target tidak ditemukan.');
+            await loadDashboardTargets();
+            return;
+        }
+
+        const previous = target.completed;
+        const next = box.checked;
+
+        target.completed = next;
+        renderTargets();
+
+        try {
+            const response = await fetch(
+                `/learning-targets/${target.id}`,
+                {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector(
+                            'meta[name="csrf-token"]'
+                        )?.content || ''
+                    },
+                    body: JSON.stringify({
+                        completed: next
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Gagal memperbarui target.');
+            }
+
+            if (next) {
+                const rect = box.getBoundingClientRect();
+
+                confetti(
+                    35,
+                    rect.left + rect.width / 2,
+                    rect.top + rect.height / 2
+                );
+            }
+
+            showToast(
+                next
+                    ? 'Target ditandai selesai. Kerja bagus!'
+                    : 'Status target diperbarui.'
+            );
+
+        } catch (error) {
+            target.completed = previous;
+            renderTargets();
+
+            console.error(error);
+            showToast(error.message || 'Target gagal diperbarui.');
+        }
+    });
+});
 
     /* ==========================
        LEADERBOARD MINI
@@ -425,69 +510,47 @@
     document.querySelectorAll('.mood-btn').forEach(btn => {
         btn.addEventListener('click', () => selectMood(btn.dataset.mood));
     });
+async function loadReflection() {
+    try {
+        const response = await fetch('/reflections', {
+            headers: {
+                'Accept': 'application/json'
+            }
+        });
 
-    function loadReflection() {
-        try {
-            const input = $('reflectionInput');
-            if (input) input.value = localStorage.getItem(reflectionKey) || '';
-            const mood = localStorage.getItem(moodKey);
-            if (mood) selectMood(mood);
-        } catch (error) {
-            // Form tetap dapat digunakan tanpa localStorage.
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Refleksi gagal dimuat.');
+        }
+
+        reflectionHistory = Array.isArray(data.history)
+            ? data.history
+            : [];
+
+        const todayEntry = reflectionHistory.find(
+            item => item.date === todayKey
+        );
+
+        const input = $('reflectionInput');
+
+        if (todayEntry) {
+            if (input) input.value = todayEntry.text || '';
+            selectMood(todayEntry.mood || '');
+        } else {
+            if (input) input.value = '';
+            selectMood('');
         }
 
         updateLength();
+        renderWeek();
+        renderStreak();
+
+    } catch (error) {
+        console.error(error);
+        showToast('Riwayat refleksi gagal dimuat.');
     }
-
-    on('reflectionInput', 'input', updateLength);
-
-    on('reflectionButton', 'click', () => {
-        const input = $('reflectionInput');
-        const text = input.value.trim();
-        const feedback = $('reflectionFeedback');
-
-        if (!text) {
-            feedback.style.color = '#b94d4d';
-            feedback.textContent = 'Tulis refleksimu terlebih dahulu.';
-            input.focus();
-            return;
-        }
-
-        if (!selectedMood) {
-            feedback.style.color = '#b94d4d';
-            feedback.textContent = 'Pilih dulu perasaanmu hari ini.';
-            return;
-        }
-
-        try {
-            const prompt = localStorage.getItem(promptKey) || defaultPrompt;
-
-            localStorage.setItem(reflectionKey, text);
-            localStorage.setItem(moodKey, selectedMood);
-            localStorage.setItem(promptKey, prompt);
-
-            const history = readHistory();
-            const index = history.findIndex(item => item.date === todayKey);
-            const entry = { date: todayKey, text, mood: selectedMood, prompt, updatedAt: new Date().toISOString() };
-
-            if (index >= 0) history[index] = entry;
-            else history.unshift(entry);
-
-            history.sort((a, b) => b.date.localeCompare(a.date));
-            localStorage.setItem(historyKey, JSON.stringify(history.slice(0, 30)));
-
-            feedback.style.color = '';
-            feedback.textContent = 'Refleksi hari ini berhasil disimpan.';
-
-            renderStreak();
-            renderWeek();
-            confetti(60);
-            showToast('Refleksi berhasil disimpan.');
-        } catch (error) {
-            feedback.style.color = '#b94d4d';
-            feedback.textContent = 'Browser tidak dapat menyimpan refleksi.';
-        }
-    });
+}
 
     /* ==========================
        MINGGU INI
@@ -768,34 +831,88 @@
     /* ==========================
        NAVIGASI MOBILE
     ========================== */
-    on('menuButton', 'click', () => {
-        const sidebar = $('sidebar');
-        if (sidebar) sidebar.classList.toggle('sidebar-open');
-    });
+   on('reflectionButton', 'click', async () => {
+    const input = $('reflectionInput');
+    const feedback = $('reflectionFeedback');
 
-    document.addEventListener('click', event => {
-        if (
-            window.innerWidth <= 850 &&
-            !event.target.closest('#sidebar') &&
-            !event.target.closest('#menuButton')
-        ) {
-            const sidebar = $('sidebar');
-            if (sidebar) sidebar.classList.remove('sidebar-open');
+    if (!input || !feedback) return;
+
+    const text = input.value.trim();
+
+    if (!text) {
+        feedback.style.color = '#b94d4d';
+        feedback.textContent = 'Tulis refleksimu terlebih dahulu.';
+        input.focus();
+        return;
+    }
+
+    if (!selectedMood) {
+        feedback.style.color = '#b94d4d';
+        feedback.textContent = 'Pilih dulu perasaanmu hari ini.';
+        return;
+    }
+
+    try {
+        const response = await fetch('/reflections', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector(
+                    'meta[name="csrf-token"]'
+                )?.content || ''
+            },
+            body: JSON.stringify({
+                text,
+                mood: selectedMood,
+                prompt: defaultPrompt
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Refleksi gagal disimpan.');
         }
-    });
+
+        const saved = data.reflection;
+
+        reflectionHistory = [
+            saved,
+            ...reflectionHistory.filter(
+                item => String(item.id) !== String(saved.id)
+            )
+        ].sort((a, b) => b.date.localeCompare(a.date));
+
+        feedback.style.color = '';
+        feedback.textContent = 'Refleksi hari ini berhasil disimpan.';
+
+        renderStreak();
+        renderWeek();
+
+        confetti(60);
+        showToast('Refleksi berhasil disimpan.');
+
+    } catch (error) {
+        console.error(error);
+
+        feedback.style.color = '#b94d4d';
+        feedback.textContent = error.message || 'Refleksi gagal disimpan.';
+    }
+});
 
     /* ==========================
        SINKRONISASI DATA
     ========================== */
-    function refreshAll() {
-        renderPoints();
-        renderGames();
-        renderStreak();
-        renderLeaderboard();
-        renderWeek();
-        renderTargets();
-        renderProgress();
-    }
+      function refreshAll() {
+    renderPoints();
+    renderGames();
+    renderChallenges();
+    renderStreak();
+    renderLeaderboard();
+    renderWeek();
+    renderProgress();
+}
 
     window.addEventListener('storage', refreshAll);        // perubahan dari tab lain
     window.addEventListener('pageshow', refreshAll);       // tombol Back / bfcache
@@ -814,7 +931,10 @@
     sizeCanvas();
     renderGreeting();
     refreshAll();
+
+    loadDashboardTargets();
     loadReflection();
+
     renderTimer();
     typeLoop();
 })();

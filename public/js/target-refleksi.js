@@ -45,11 +45,41 @@
     let knownBadges = null;
     let lastPercentage = null;
     let reflectionHistory = [];
+    let learningGoals = [];
+    let editingReflectionId = null;
 
     /* ==========================
        UTIL
     ========================== */
+    function getCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.content || '';
+}
 
+async function targetRequest(url, method = 'GET', body = null) {
+    const headers = {
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': getCsrfToken()
+    };
+
+    if (body !== null) {
+        headers['Content-Type'] = 'application/json';
+    }
+
+    const response = await fetch(url, {
+        method,
+        headers,
+        body: body !== null ? JSON.stringify(body) : null
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.message || 'Permintaan target gagal.');
+    }
+
+    return data;
+}
+    
     function readJSON(key, fallback) {
         try {
             const value = JSON.parse(localStorage.getItem(key) || 'null');
@@ -258,22 +288,24 @@
     ========================== */
 
     function getAllGoals() {
-        const savedTargets = readDefaultTargets();
+    return learningGoals;
+}
 
-        return [
-            ...defaultGoals.map(goal => ({
-                ...goal,
-                completed: savedTargets[goal.id] === true,
-                isDefault: true,
-                deadline: ''
-            })),
+async function loadTargetsFromDatabase() {
+    try {
+        const data = await targetRequest('/learning-targets');
 
-            ...readCustomGoals().map(goal => ({
-                ...goal,
-                isDefault: false
-            }))
-        ];
+        learningGoals = Array.isArray(data.targets)
+            ? data.targets
+            : [];
+
+        renderGoals();
+
+    } catch (error) {
+        console.error(error);
+        showToast(error.message || 'Target gagal dimuat dari database.');
     }
+}
 
     function renderGoals() {
         const allGoals = getAllGoals();
@@ -356,10 +388,9 @@
                     style="animation-delay:${index * 0.05}s">
 
                     <label class="goal-check">
-                        <input type="checkbox"
-                            data-default-goal="${goal.isDefault ? goal.id : ''}"
-                            data-custom-goal="${goal.isDefault ? '' : escapeHTML(goal.id)}"
-                            ${goal.completed ? 'checked' : ''}>
+                     <input type="checkbox"
+    data-target-id="${goal.id}"
+    ${goal.completed ? 'checked' : ''}>
 
                         <span class="custom-check">✓</span>
                     </label>
@@ -392,15 +423,17 @@
                         ${escapeHTML(status)}
                     </span>
 
-                    ${goal.isDefault
-                        ? ''
-                        : `
-                            <button type="button" class="delete-goal"
-                                data-delete-goal="${escapeHTML(goal.id)}"
-                                title="Hapus target"
-                                aria-label="Hapus target">×</button>
-                        `
-                    }
+                   <button type="button" class="edit-goal"
+    data-edit-goal="${goal.id}"
+    title="Edit target"
+    aria-label="Edit target">Edit</button>
+
+${goal.isDefault ? '' : `
+    <button type="button" class="delete-goal"
+        data-delete-goal="${goal.id}"
+        title="Hapus target"
+        aria-label="Hapus target">×</button>
+`}
                 </article>
             `;
         }).join('');
@@ -469,131 +502,145 @@
         $('goalDeadline').value = localISO(date);
     });
 
-    $('goalForm').addEventListener('submit', event => {
-        event.preventDefault();
+   $('goalForm').addEventListener('submit', async event => {
+    event.preventDefault();
 
-        const title = $('goalTitle').value.trim();
-        const category = $('goalCategory').value;
-        const deadline = $('goalDeadline').value;
-        const priority = $('goalPriority').value;
+    const title = $('goalTitle').value.trim();
+    const category = $('goalCategory').value;
+    const deadline = $('goalDeadline').value;
+    const priority = $('goalPriority').value;
 
-        if (!title || !deadline) {
-            showToast('Lengkapi nama target dan deadline terlebih dahulu.');
-            return;
-        }
+    if (!title || !deadline) {
+        showToast('Lengkapi nama target dan deadline terlebih dahulu.');
+        return;
+    }
 
-        const selectedDate = new Date(deadline + 'T00:00:00');
+    const selectedDate = new Date(deadline + 'T00:00:00');
+    const currentDate = new Date();
 
-        const currentDate = new Date();
-        currentDate.setHours(0, 0, 0, 0);
+    currentDate.setHours(0, 0, 0, 0);
 
-        if (selectedDate < currentDate) {
-            showToast('Deadline tidak boleh sebelum hari ini.');
-            return;
-        }
+    if (selectedDate < currentDate) {
+        showToast('Deadline tidak boleh sebelum hari ini.');
+        return;
+    }
 
-        const goals = readCustomGoals();
-
-        goals.unshift({
-            id: 'goal-' + Date.now() + '-' +
-                Math.floor(Math.random() * 10000),
+    try {
+        const data = await targetRequest('/learning-targets', 'POST', {
             title,
+            description: '',
             category,
-            deadline,
             priority,
-            completed: false,
-            createdAt: new Date().toISOString()
+            deadline
         });
 
-        try {
-            saveCustomGoals(goals);
+        learningGoals.unshift(data.target);
 
-            $('goalForm').reset();
-            $('goalPriority').value = 'Sedang';
+        $('goalForm').reset();
+        $('goalPriority').value = 'Sedang';
 
-            filter = 'all';
+        filter = 'all';
 
-            document.querySelectorAll('.filter-tab').forEach(t => {
-                t.classList.toggle(
-                    'active',
-                    t.dataset.filter === 'all'
-                );
-            });
-
-            renderGoals();
-            showToast('Target baru berhasil ditambahkan.');
-
-        } catch (error) {
-            showToast('Target belum dapat disimpan di browser.');
-        }
-    });
-
-    $('goalList').addEventListener('change', event => {
-        const input = event.target.closest('input[type="checkbox"]');
-
-        if (!input) return;
-
-        const rect = input.getBoundingClientRect();
-
-        try {
-            if (input.dataset.defaultGoal) {
-                const targets = readDefaultTargets();
-
-                targets[input.dataset.defaultGoal] = input.checked;
-
-                saveDefaultTargets(targets);
-            }
-
-            if (input.dataset.customGoal) {
-                const goals = readCustomGoals();
-
-                const goal = goals.find(
-                    item => item.id === input.dataset.customGoal
-                );
-
-                if (goal) {
-                    goal.completed = input.checked;
-                    saveCustomGoals(goals);
-                }
-            }
-
-            if (input.checked) {
-                confetti(
-                    35,
-                    rect.left + rect.width / 2,
-                    rect.top + rect.height / 2
-                );
-            }
-
-            renderGoals();
-
-            showToast(
-                input.checked
-                    ? 'Target ditandai selesai. Kerja bagus!'
-                    : 'Status target diperbarui.'
-            );
-
-        } catch (error) {
-            showToast('Perubahan target belum dapat disimpan.');
-        }
-    });
-
-    $('goalList').addEventListener('click', event => {
-        const button = event.target.closest('[data-delete-goal]');
-
-        if (!button) return;
-
-        const id = button.dataset.deleteGoal;
-
-        if (!confirm('Hapus target belajar ini?')) return;
-
-        saveCustomGoals(
-            readCustomGoals().filter(goal => goal.id !== id)
-        );
+        document.querySelectorAll('.filter-tab').forEach(tab => {
+            tab.classList.toggle('active', tab.dataset.filter === 'all');
+        });
 
         renderGoals();
-        showToast('Target berhasil dihapus.');
-    });
+        showToast('Target baru berhasil ditambahkan.');
+
+    } catch (error) {
+        console.error(error);
+        showToast(error.message || 'Target gagal ditambahkan.');
+    }
+});
+
+ // Mengubah status target selesai/belum selesai.
+$('goalList').addEventListener('change', async event => {
+    const checkbox = event.target.closest('[data-target-id]');
+
+    if (!checkbox) return;
+
+    const id = checkbox.dataset.targetId;
+    const completed = checkbox.checked;
+
+    try {
+        await targetRequest(`/learning-targets/${id}`, 'PATCH', {
+            completed: completed
+        });
+
+        const target = learningGoals.find(
+            goal => String(goal.id) === String(id)
+        );
+
+        if (target) {
+            target.completed = completed;
+        }
+
+        renderGoals();
+        showToast(
+            completed
+                ? 'Target berhasil diselesaikan.'
+                : 'Status target berhasil diperbarui.'
+        );
+
+    } catch (error) {
+        checkbox.checked = !completed;
+        showToast(error.message || 'Status target gagal diperbarui.');
+    }
+});
+
+// Mengedit target yang tersimpan di database.
+$('goalList').addEventListener('click', async event => {
+    const button = event.target.closest('[data-edit-goal]');
+
+    if (!button) return;
+
+    const id = button.dataset.editGoal;
+
+    const target = learningGoals.find(
+        goal => String(goal.id) === String(id)
+    );
+
+    if (!target) return;
+
+    const title = prompt('Nama target:', target.title);
+    if (title === null) return;
+
+    const category = prompt(
+        'Kategori (Materi, Latihan, Praktik, Evaluasi, Lainnya):',
+        target.category
+    );
+    if (category === null) return;
+
+    const priority = prompt(
+        'Prioritas (Tinggi, Sedang, Rendah):',
+        target.priority
+    );
+    if (priority === null) return;
+
+    const deadline = prompt(
+        'Deadline (YYYY-MM-DD):',
+        target.deadline
+    );
+    if (deadline === null) return;
+
+    try {
+        await targetRequest(`/learning-targets/${id}`, 'PUT', {
+            title: title.trim(),
+            description: target.description || '',
+            category,
+            priority,
+            deadline
+        });
+
+        await loadTargetsFromDatabase();
+
+        showToast('Target berhasil diperbarui.');
+
+    } catch (error) {
+        showToast(error.message || 'Target gagal diperbarui.');
+    }
+});
 
     /* ==========================
        PENCAPAIAN
@@ -791,81 +838,98 @@
     }
 
     // Menyimpan refleksi ke database.
-    $('saveReflection').addEventListener('click', async () => {
-        const text = $('reflectionInput').value.trim();
-        const prompt = $('reflectionPrompt').value;
+    
+// Menyimpan refleksi baru atau memperbarui refleksi yang sedang diedit.
+$('saveReflection').addEventListener('click', async () => {
+    const text = $('reflectionInput').value.trim();
+    const prompt = $('reflectionPrompt').value;
 
-        if (!text) {
-            showToast('Tuliskan refleksimu terlebih dahulu.');
-            return;
-        }
+    if (!text) {
+        showToast('Tuliskan refleksimu terlebih dahulu.');
+        return;
+    }
 
-        if (!selectedMood) {
-            showToast('Pilih suasana hatimu terlebih dahulu.');
-            return;
-        }
+    if (!selectedMood) {
+        showToast('Pilih suasana hatimu terlebih dahulu.');
+        return;
+    }
 
-        try {
-            const response = await fetch('/reflections', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector(
-                        'meta[name="csrf-token"]'
-                    ).content
-                },
-                body: JSON.stringify({
-                    text: text,
-                    mood: selectedMood,
-                    prompt: prompt
-                })
-            });
+    const isEditing = editingReflectionId !== null;
 
-            const data = await response.json();
+    const url = isEditing
+        ? `/reflections/${editingReflectionId}`
+        : '/reflections';
 
-            if (!response.ok) {
-                throw new Error(
-                    data.message || 'Gagal menyimpan refleksi.'
-                );
-            }
+    const method = isEditing ? 'PUT' : 'POST';
 
-            const saved = data.reflection;
+    try {
+        const response = await fetch(url, {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken()
+            },
+            body: JSON.stringify({
+                text: text,
+                mood: selectedMood,
+                prompt: prompt
+            })
+        });
 
-            // Memperbarui riwayat dari hasil penyimpanan database.
-            reflectionHistory = [
-                saved,
-                ...reflectionHistory.filter(
-                    item => String(item.id) !== String(saved.id)
-                )
-            ].sort((a, b) => b.date.localeCompare(a.date));
+        const data = await response.json();
 
-            localStorage.setItem(
-                reflectionHistoryKey,
-                JSON.stringify(reflectionHistory.slice(0, 30))
+        if (!response.ok) {
+            throw new Error(
+                data.message || 'Gagal menyimpan refleksi.'
             );
+        }
 
+        const saved = data.reflection;
+
+        reflectionHistory = [
+            saved,
+            ...reflectionHistory.filter(
+                item => String(item.id) !== String(saved.id)
+            )
+        ].sort((a, b) => b.date.localeCompare(a.date));
+
+        localStorage.setItem(
+            reflectionHistoryKey,
+            JSON.stringify(reflectionHistory.slice(0, 30))
+        );
+
+        if (saved.date === todayKey) {
             localStorage.setItem(todayReflectionKey, text);
             localStorage.setItem(todayMoodKey, selectedMood);
             localStorage.setItem(todayPromptKey, prompt);
-
-            renderReflectionHistory();
-            updateReflectionCount();
-            renderGoals();
-
-            $('reflectionFeedback').textContent =
-                'Refleksi berhasil disimpan.';
-
-            showToast('Refleksi berhasil disimpan.');
-
-        } catch (error) {
-            console.error(error);
-
-            showToast(
-                error.message || 'Refleksi gagal disimpan.'
-            );
         }
-    });
+
+        editingReflectionId = null;
+
+        renderReflectionHistory();
+        updateReflectionCount();
+        renderGoals();
+
+        $('reflectionFeedback').textContent = isEditing
+            ? 'Refleksi berhasil diperbarui.'
+            : 'Refleksi berhasil disimpan.';
+
+        showToast(
+            isEditing
+                ? 'Refleksi berhasil diperbarui.'
+                : 'Refleksi berhasil disimpan.'
+        );
+
+    } catch (error) {
+        console.error(error);
+
+        showToast(
+            error.message || 'Refleksi gagal disimpan.'
+        );
+    }
+});
+
 
     function renderMoodStats(history) {
         const counts = {
@@ -932,21 +996,59 @@
                     <p>${escapeHTML(entry.text)}</p>
                 </div>
 
-                <div class="history-actions">
-                    <span class="history-check">✓</span>
+              <div class="history-actions">
+    <span class="history-check">✓</span>
 
-                    <button type="button"
-                        class="history-del"
-                        data-del-history="${escapeHTML(entry.id)}"
-                        title="Hapus refleksi"
-                        aria-label="Hapus refleksi">×</button>
-                </div>
+    <button type="button"
+        class="history-edit"
+        data-edit-history="${escapeHTML(entry.id)}"
+        title="Edit refleksi"
+        aria-label="Edit refleksi">Edit</button>
+
+    <button type="button"
+        class="history-del"
+        data-del-history="${escapeHTML(entry.id)}"
+        title="Hapus refleksi"
+        aria-label="Hapus refleksi">×</button>
+</div>
             </article>
         `).join('');
     }
 
     // Menghapus refleksi berdasarkan ID dari database.
     $('reflectionHistory').addEventListener('click', async event => {
+
+            // Mengedit refleksi berdasarkan ID.
+    const edit = event.target.closest('[data-edit-history]');
+
+    if (edit) {
+        const id = edit.dataset.editHistory;
+
+        const entry = reflectionHistory.find(
+            item => String(item.id) === String(id)
+        );
+
+        if (!entry) return;
+
+        editingReflectionId = entry.id;
+
+        $('reflectionInput').value = entry.text || '';
+        $('reflectionPrompt').value = entry.prompt || '';
+
+        selectMood(entry.mood || '');
+        updateReflectionLength();
+
+        $('reflectionFeedback').textContent =
+            'Kamu sedang mengedit refleksi tanggal ' +
+            formatDate(entry.date) + '.';
+
+        $('reflectionInput').focus();
+
+        showToast('Refleksi dimuat. Silakan ubah dan simpan kembali.');
+
+        return;
+    }
+
         const del = event.target.closest('[data-del-history]');
 
         if (del) {
@@ -1057,8 +1159,7 @@
 
     $('goalDeadline').min = localISO(new Date());
 
-    sizeCanvas();
-    renderGoals();
-    loadReflectionFromDatabase();
-
+   sizeCanvas();
+loadTargetsFromDatabase();
+loadReflectionFromDatabase();
 })();

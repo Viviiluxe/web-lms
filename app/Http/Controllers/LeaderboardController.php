@@ -8,7 +8,10 @@ class LeaderboardController extends Controller
 {
     public function index()
     {
-        $users = User::with('pointTransactions')->get();
+        // Hanya mengambil akun mahasiswa
+        $users = User::where('role', 'mahasiswa')
+            ->with('pointTransactions')
+            ->get();
 
         $leaderboard = $users->map(function ($user) {
             $transactions = $user->pointTransactions;

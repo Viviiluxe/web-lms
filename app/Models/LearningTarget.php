@@ -8,14 +8,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LearningTarget extends Model
 {
-    protected $fillable = [
-        'user_id',
-        'title',
-        'description',
-        'target_date',
-        'is_completed',
-        'completed_at',
-    ];
+   
+protected $fillable = [
+    'user_id',
+    'title',
+    'description',
+    'category',
+    'priority',
+    'target_date',
+    'is_completed',
+    'completed_at',
+];
+
 
     protected $casts = [
         'target_date' => 'date',

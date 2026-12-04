@@ -9,20 +9,16 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('learning_targets', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-            $table->string('title');
-            $table->text('description')->nullable();
-            $table->date('target_date')->nullable();
-            $table->boolean('is_completed')->default(false);
-            $table->timestamp('completed_at')->nullable();
-            $table->timestamps();
+        Schema::table('learning_targets', function (Blueprint $table) {
+            $table->string('category', 30)->default('Lainnya');
+            $table->string('priority', 20)->default('Sedang');
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('learning_targets');
+        Schema::table('learning_targets', function (Blueprint $table) {
+            $table->dropColumn(['category', 'priority']);
+        });
     }
 };

@@ -30,7 +30,7 @@ class ReflectionController extends Controller
         ]);
     }
 
-    // Menyimpan atau memperbarui refleksi harian
+    // Menyimpan refleksi baru atau memperbarui refleksi hari ini
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -64,6 +64,38 @@ class ReflectionController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Refleksi berhasil disimpan.',
+            'reflection' => [
+                'id' => $reflection->id,
+                'date' => $reflection->created_at->format('Y-m-d'),
+                'text' => $reflection->reflection,
+                'mood' => $reflection->mood,
+                'prompt' => $reflection->prompt,
+                'updatedAt' => $reflection->updated_at->toISOString(),
+            ],
+        ]);
+    }
+
+    // Mengedit refleksi berdasarkan ID
+    public function update(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'text' => ['required', 'string', 'max:1000'],
+            'mood' => ['required', 'in:Senang,Semangat,Biasa saja,Kesulitan'],
+            'prompt' => ['required', 'string', 'max:255'],
+        ]);
+
+        $reflection = Reflection::where('user_id', auth()->id())
+            ->findOrFail($id);
+
+        $reflection->update([
+            'reflection' => $validated['text'],
+            'mood' => $validated['mood'],
+            'prompt' => $validated['prompt'],
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Refleksi berhasil diperbarui.',
             'reflection' => [
                 'id' => $reflection->id,
                 'date' => $reflection->created_at->format('Y-m-d'),

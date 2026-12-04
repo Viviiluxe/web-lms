@@ -18,7 +18,15 @@
     <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}?v={{ @filemtime(public_path('css/dashboard.css')) }}">
 </head>
 
-<body data-user="{{ auth()->id() ?? 'guest' }}" data-name="{{ $userName }}">
+<body data-user="{{ auth()->id() }}"
+    data-name="{{ auth()->user()->name }}"
+    data-db-points="{{ $totalPoints ?? 0 }}"
+    data-db-kuis="{{ $dbKuis ?? 0 }}"
+    data-db-tantangan="{{ $dbTantangan ?? 0 }}"
+    data-db-target-total="{{ $targetTotal ?? 0 }}"
+    data-db-target-completed="{{ $targetCompleted ?? 0 }}"
+    data-db-games="{{ $totalGames ?? 0 }}"
+    data-db-streak="{{ $streak ?? 0 }}">
 
 <div class="dashboard-layout">
 
@@ -166,6 +174,17 @@
                 </div>
                 <div class="stat-value"><span id="statPoints">0</span> <small>pts</small></div>
                 <p class="stat-note" id="statPointsNote">Lihat peringkatmu →</p>
+            </a>
+
+                        <a class="stat-card" href="{{ route('kuis') }}">
+                <div class="stat-heading">
+                    <span>Kuis & tantangan selesai</span>
+                    <span class="stat-icon">⌘</span>
+                </div>
+                <div class="stat-value"><span id="statChallenges">0</span> <small>selesai</small></div>
+                <p class="stat-note">
+                    <span id="statQuizDone">0</span> kuis · <span id="statChallengeDone">0</span> tantangan →
+                </p>
             </a>
 
             <a class="stat-card" href="{{ route('target-refleksi') }}">

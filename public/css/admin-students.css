@@ -1,0 +1,631 @@
+/* =========================================================
+   ADMIN - DATA MAHASISWA (daftar)
+   Berdiri sendiri, dibatasi di dalam .admin-students-page
+   ========================================================= */
+
+.admin-students-page {
+    --primary: #6B1D3A;
+    --primary-dark: #4A1229;
+    --primary-light: #8B2E52;
+    --primary-soft: #F5E6ED;
+    --primary-ghost: #FDF2F7;
+    --accent: #D4699A;
+    --text: #1A1A2E;
+    --muted: #5F6675;
+    --faint: #8A92A0;
+    --card: #FFFFFF;
+    --border: #F0E6EC;
+    --shadow-sm: 0 1px 3px rgba(107, 29, 58, .06);
+    --shadow-md: 0 4px 14px rgba(107, 29, 58, .09);
+    --ease: all .22s cubic-bezier(.4, 0, .2, 1);
+
+    width: 100%;
+    color: var(--text);
+    line-height: 1.55;
+}
+
+.admin-students-page *,
+.admin-students-page *::before,
+.admin-students-page *::after {
+    box-sizing: border-box;
+}
+
+.admin-students-page h2,
+.admin-students-page h3,
+.admin-students-page p {
+    margin: 0;
+}
+
+.admin-students-page a {
+    text-decoration: none;
+}
+
+.admin-students-page .ic {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+}
+
+.sl-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ===== HEADER ===== */
+.sl-intro {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+.sl-intro-text h2 {
+    margin-bottom: 4px;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -.3px;
+}
+
+.sl-intro-text p {
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.sl-summary {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 22px 14px 14px;
+    border-radius: 18px;
+    color: #fff;
+    background: linear-gradient(135deg, var(--primary-dark), var(--primary) 55%, var(--primary-light));
+    box-shadow: 0 10px 26px rgba(107, 29, 58, .22);
+}
+
+.sl-summary-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .18);
+}
+
+.sl-summary span {
+    display: block;
+    font-size: 12px;
+    color: rgba(255, 255, 255, .8);
+}
+
+.sl-summary strong {
+    display: block;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+/* ===== PANEL ===== */
+.sl-panel {
+    padding: 26px;
+    border-radius: 20px;
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    box-shadow: var(--shadow-sm);
+}
+
+.sl-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.sl-toolbar-text {
+    min-width: 0;
+}
+
+.sl-toolbar-text h3 {
+    margin-bottom: 4px;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.sl-toolbar-text p {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* ===== PENCARIAN ===== */
+.sl-search {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+}
+
+.sl-search-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 300px;
+    max-width: 100%;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    background: #FCFAFB;
+    color: var(--faint);
+    transition: var(--ease);
+}
+
+.sl-search-field:focus-within {
+    border-color: var(--primary);
+    background: #fff;
+    box-shadow: 0 0 0 4px var(--primary-soft);
+    color: var(--primary);
+}
+
+.sl-search-field input {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 14px;
+    color: var(--text);
+}
+
+.sl-search-field input::placeholder {
+    color: var(--faint);
+}
+
+.sl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 42px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, var(--primary), var(--primary-light));
+    cursor: pointer;
+    transition: var(--ease);
+}
+
+.sl-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(107, 29, 58, .28);
+}
+
+.sl-btn-ghost {
+    height: 38px;
+    margin-top: 6px;
+    color: var(--primary);
+    background: var(--primary-soft);
+}
+
+.sl-btn-ghost:hover {
+    box-shadow: none;
+    background: #EFD6E2;
+}
+
+.sl-reset {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 42px;
+    padding: 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    transition: var(--ease);
+}
+
+.sl-reset:hover {
+    color: var(--primary);
+}
+
+.sl-result-note {
+    margin-bottom: 16px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--primary-ghost);
+}
+
+.sl-result-note strong {
+    color: var(--primary);
+}
+
+/* ===== TABEL ===== */
+.sl-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+}
+
+.sl-table {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.sl-table thead {
+    background: #FBF6F8;
+}
+
+.sl-table th {
+    padding: 14px 18px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: #6F6270;
+}
+
+.sl-table td {
+    padding: 14px 18px;
+    font-size: 13px;
+    color: #4B5260;
+    vertical-align: middle;
+    border-top: 1px solid #F4EEF1;
+}
+
+.sl-table tbody tr {
+    transition: background .2s ease;
+}
+
+.sl-table tbody tr[data-href] {
+    cursor: pointer;
+}
+
+.sl-table tbody tr:hover {
+    background: var(--primary-ghost);
+}
+
+/* Mahasiswa: avatar + nama */
+.student-name {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    color: inherit;
+}
+
+.student-avatar {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 13px;
+    font-size: 16px;
+    font-weight: 800;
+    color: #fff;
+}
+
+.sl-av-0 { background: linear-gradient(135deg, #6B1D3A, #D4699A); }
+.sl-av-1 { background: linear-gradient(135deg, #2563EB, #60A5FA); }
+.sl-av-2 { background: linear-gradient(135deg, #059669, #34D399); }
+.sl-av-3 { background: linear-gradient(135deg, #D97706, #FBBF24); }
+
+.sl-person {
+    min-width: 0;
+}
+
+.sl-person strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 260px;
+    transition: var(--ease);
+}
+
+.sl-person small {
+    display: block;
+    font-size: 12px;
+    color: var(--faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 260px;
+}
+
+.student-detail-link:hover .sl-person strong {
+    color: var(--primary);
+}
+
+/* Chip aktivitas */
+.sl-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 100px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.chip-blue  { color: #1D4ED8; background: #DBEAFE; }
+.chip-green { color: #047857; background: #D1FAE5; }
+.chip-amber { color: #B45309; background: #FEF3C7; }
+
+.sl-date {
+    white-space: nowrap;
+    color: var(--muted);
+}
+
+.sl-date .ic {
+    margin-right: 6px;
+    vertical-align: -2px;
+    color: var(--faint);
+}
+
+.sl-td-action,
+.sl-th-action {
+    text-align: right;
+    width: 1%;
+    white-space: nowrap;
+}
+
+.sl-detail-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary);
+    background: var(--primary-soft);
+    transition: var(--ease);
+}
+
+.sl-detail-btn:hover,
+.sl-table tbody tr:hover .sl-detail-btn {
+    color: #fff;
+    background: var(--primary);
+}
+
+/* ===== KOSONG ===== */
+.sl-empty-row:hover {
+    background: transparent !important;
+}
+
+.sl-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 48px 16px;
+    text-align: center;
+}
+
+.sl-empty-icon {
+    width: 60px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+    border-radius: 18px;
+    color: var(--primary);
+    background: var(--primary-soft);
+}
+
+.sl-empty strong {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.sl-empty p {
+    max-width: 360px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* ===== PAGINASI ===== */
+.sl-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 20px;
+}
+
+.sl-page-info {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.sl-pagination ul {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sl-page {
+    min-width: 38px;
+    height: 38px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    transition: var(--ease);
+}
+
+a.sl-page:hover {
+    color: var(--primary);
+    border-color: var(--primary);
+    background: var(--primary-ghost);
+}
+
+.sl-page.is-active {
+    color: #fff;
+    border-color: var(--primary);
+    background: var(--primary);
+}
+
+.sl-page.is-disabled {
+    opacity: .4;
+}
+
+.sl-page.is-gap {
+    border-color: transparent;
+    background: transparent;
+}
+
+/* ===== FOCUS ===== */
+.admin-students-page a:focus-visible,
+.admin-students-page button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 900px) {
+    .sl-search,
+    .sl-search-field {
+        width: 100%;
+    }
+
+    .sl-search-field {
+        flex: 1;
+    }
+}
+
+/* Mobile: tabel berubah menjadi kartu */
+@media (max-width: 720px) {
+    .sl-panel {
+        padding: 18px 14px;
+    }
+
+    .sl-intro-text h2 {
+        font-size: 22px;
+    }
+
+    .sl-summary {
+        width: 100%;
+    }
+
+    .sl-table-wrap {
+        border: 0;
+        overflow: visible;
+    }
+
+    .sl-table,
+    .sl-table tbody,
+    .sl-table tr,
+    .sl-table td {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .sl-table thead {
+        display: none;
+    }
+
+    .sl-table tbody tr {
+        margin-bottom: 12px;
+        padding: 6px 0;
+        border: 1.5px solid var(--border);
+        border-radius: 14px;
+    }
+
+    .sl-table td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 9px 16px;
+        border-top: 0;
+    }
+
+    .sl-table td[data-label]::before {
+        content: attr(data-label);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--faint);
+    }
+
+    .sl-table td[data-label="Mahasiswa"] {
+        padding-bottom: 12px;
+        margin-bottom: 4px;
+        border-bottom: 1px solid #F4EEF1;
+    }
+
+    .sl-table td[data-label="Mahasiswa"]::before {
+        display: none;
+    }
+
+    .sl-person strong,
+    .sl-person small {
+        max-width: 200px;
+    }
+
+    .sl-td-action {
+        width: 100%;
+        padding-top: 4px;
+    }
+
+    .sl-detail-btn {
+        width: 100%;
+        justify-content: center;
+        padding: 10px;
+    }
+
+    .sl-empty-row td {
+        display: block;
+    }
+
+    .sl-pagination {
+        justify-content: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-students-page * {
+        transition-duration: .01ms !important;
+    }
+}
