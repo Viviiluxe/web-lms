@@ -7,10 +7,29 @@
 
 <link rel="stylesheet" href="{{ asset('css/admin-students.css') }}">
 
+<style>
+    /* Tambahan kecil: rincian paket di bawah chip, tidak mengubah CSS lama */
+    .sl-cell-note{display:block;margin-top:4px;font-size:11px;color:#8a8f98;}
+</style>
+
 @php
     // Nilai aman bila controller mengirim null
     $search        = $search ?? '';
     $totalStudents = (int) ($totalStudents ?? 0);
+
+    // ---- Paket kuis & tantangan (logika sama dengan detail mahasiswa) ----
+    $isTantangan = fn ($key) => str_contains(strtolower((string) $key), 'challenge')
+        || str_contains(strtolower((string) $key), 'tantangan');
+    $normKey = fn ($key) => preg_replace('/[^a-z0-9]/', '', strtolower((string) $key));
+
+    $paketUntuk = function ($student) use ($isTantangan, $normKey) {
+        $kuis = $student->quizResults->reject(fn ($r) => $isTantangan($r->quiz_key))->count();
+        $tantangan = $student->quizResults->filter(fn ($r) => $isTantangan($r->quiz_key))->pluck('quiz_key')
+            ->concat($student->progress->filter(fn ($p) => $isTantangan($p->module_key) && $p->is_completed)->pluck('module_key'))
+            ->map($normKey)->unique()->count();
+
+        return ['kuis' => $kuis, 'tantangan' => $tantangan, 'total' => $kuis + $tantangan];
+    };
 @endphp
 
 {{-- Sprite ikon --}}
@@ -95,7 +114,7 @@
                     <tr>
                         <th>Mahasiswa</th>
                         <th>Materi selesai</th>
-                        <th>Kuis dikerjakan</th>
+                        <th>Kuis & tantangan</th>
                         <th>Game dimainkan</th>
                         <th>Tanggal daftar</th>
                         <th class="sl-th-action"><span class="sl-sr">Aksi</span></th>
@@ -104,6 +123,7 @@
 
                 <tbody>
                     @forelse ($students as $student)
+                        @php $paket = $paketUntuk($student); @endphp
                         <tr data-href="{{ route('admin.mahasiswa.show', $student->id) }}">
                             <td data-label="Mahasiswa">
                                 <a href="{{ route('admin.mahasiswa.show', $student->id) }}"
@@ -125,11 +145,13 @@
                                 </span>
                             </td>
 
-                            <td data-label="Kuis dikerjakan">
-                                <span class="sl-chip chip-green">
+                            <td data-label="Kuis & tantangan">
+                                <span class="sl-chip chip-green"
+                                      title="{{ $paket['kuis'] }} kuis · {{ $paket['tantangan'] }} tantangan">
                                     <svg class="ic" width="13" height="13" aria-hidden="true"><use href="#s-check"/></svg>
-                                    {{ $student->quiz_results_count }} kali
+                                    {{ $paket['total'] }} selesai
                                 </span>
+                                <small class="sl-cell-note">{{ $paket['kuis'] }} kuis · {{ $paket['tantangan'] }} tantangan</small>
                             </td>
 
                             <td data-label="Game dimainkan">

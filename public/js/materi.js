@@ -20,16 +20,49 @@
     }
     function write(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 
-    var progKey = 'webdev:' + D.userId + ':progress';
-    var prog = read(progKey, {});
-    prog.xp = prog.xp || 0;
-    prog.done = prog.done || {};     // { html: [1,2], css: [] }
-    prog.quiz = prog.quiz || {};     // { "html-1": true }
-    prog.check = prog.check || {};   // { "html-1": [true,false,false] }
-    prog.done[D.topic] = prog.done[D.topic] || [];
-    function save() { write(progKey, prog); }
+var progKey = 'webdev:' + D.userId + ':progress';
+var prog = read(progKey, {});
 
-    var modKey = D.topic + '-' + D.module;
+prog.xp = Number(D.xp || 0);
+prog.done = prog.done || {};
+prog.quiz = prog.quiz || {};
+prog.check = prog.check || {};
+
+// Ambil progres modul dari database, bukan mengandalkan localStorage.
+prog.done[D.topic] = (Array.isArray(D.progress) ? D.progress : [])
+    .filter(function (key) {
+        return typeof key === 'string' && key.indexOf(D.topic + '-') === 0;
+    })
+    .map(function (key) {
+        return Number(key.split('-').pop());
+    });
+
+function save() {
+    write(progKey, prog);
+}
+
+var modKey = D.topic + '-' + D.module;
+
+// Kirim aktivitas ke database Laravel.
+function sendProgress(action) {
+    return fetch('/materi/progress', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+        },
+        body: JSON.stringify({
+            module_key: modKey,
+            action: action
+        })
+    }).then(function (response) {
+        if (!response.ok) {
+            throw new Error('Gagal menyimpan progres ke database.');
+        }
+        return response.json();
+    });
+}
 
     /* ---------- Toast ---------- */
     var toastEl = $('materiToast'), toastTimer;
@@ -134,26 +167,47 @@
         });
     });
 
-    if (completeBtn) completeBtn.addEventListener('click', function () {
-        if (isDone()) {
-            prog.done[D.topic] = prog.done[D.topic].filter(function (n) { return n !== D.module; });
-            prog.xp = Math.max(0, prog.xp - 20);
-            save(); renderProgress(); renderChecklist();
+    if (completeBtn) completeBtn.addEventListener('click', async function () {
+    if (!isDone() && !checks.every(function (c) { return c.checked; })) {
+        completeBtn.classList.remove('shake');
+        void completeBtn.offsetWidth;
+        completeBtn.classList.add('shake');
+        toast('Centang ketiga checklist dulu, ya.');
+        return;
+    }
+
+    var action = isDone() ? 'undo' : 'complete';
+    completeBtn.disabled = true;
+
+    try {
+        var result = await sendProgress(action);
+
+        if (action === 'complete') {
+            if (!isDone()) {
+                prog.done[D.topic].push(D.module);
+            }
+            completeFb.textContent = 'Mantap! +20 poin untuk modul ini.';
+            toast('Modul selesai! +20 poin');
+            confetti();
+        } else {
+            prog.done[D.topic] = prog.done[D.topic].filter(function (n) {
+                return n !== D.module;
+            });
             completeFb.textContent = 'Status selesai dibatalkan.';
-            return;
         }
-        if (!checks.every(function (c) { return c.checked; })) {
-            completeBtn.classList.remove('shake'); void completeBtn.offsetWidth; completeBtn.classList.add('shake');
-            toast('Centang ketiga checklist dulu, ya.');
-            return;
-        }
-        prog.done[D.topic].push(D.module);
-        prog.xp += 20;
-        save(); renderProgress(); renderChecklist();
-        completeFb.textContent = 'Mantap! +20 poin untuk modul ini.';
-        toast('Modul selesai! +20 poin');
-        confetti();
-    });
+
+        prog.xp = Number(result.points || 0);
+        save();
+        renderProgress();
+        renderChecklist();
+
+    } catch (error) {
+        toast('Progres gagal disimpan. Coba lagi.');
+        console.error(error);
+    } finally {
+        completeBtn.disabled = false;
+    }
+});
 
     /* ---------- Kuis ---------- */
     var quizCard = $('quizCard');

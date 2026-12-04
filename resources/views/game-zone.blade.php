@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Game Zone | WebDev LMS</title>
     <link rel="stylesheet" href="{{ asset('css/game-zone.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pomodoro.css') }}">
 </head>
 <body>
 <div class="game-layout">
@@ -1487,5 +1488,8 @@
     typeLoop();
 })();
 </script>
+
+<script src="{{ asset('js/pomodoro.js') }}?v={{ @filemtime(public_path('js/pomodoro.js')) }}"></script>
+
 </body>
 </html>

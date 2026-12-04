@@ -14,6 +14,7 @@
     const targetKey = storagePrefix + 'targets';
     const customGoalKey = storagePrefix + 'srl_custom_goals';
     const historyKey = storagePrefix + 'reflection_history';
+    
 
     // Key progres materi / kuis / challenge (ditulis oleh js/progress.js).
     const progressKey = storagePrefix + 'progress';
@@ -591,214 +592,7 @@ async function loadReflection() {
             : doneCount + ' hari dengan refleksi minggu ini. Pertahankan!');
     }
 
-    /* ==========================
-       FOKUS TIMER
-    ========================== */
-    let timerTotal = 25 * 60;
-    let timerLeft = timerTotal;
-    let timerId = null;
-    let endTime = 0;
-    let alarmId = null;
-    let alarmCount = 0;
-    let audioCtx = null;
-
-    // AudioContext harus dibuat/diaktifkan saat pengguna menekan tombol.
-    function getAudio() {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return null;
-        if (!audioCtx) audioCtx = new Ctx();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        return audioCtx;
-    }
-
-    function tone(freq, offset, duration, volume) {
-        const c = getAudio();
-        if (!c) return;
-
-        const t = c.currentTime + offset;
-        const osc = c.createOscillator();
-        const gain = c.createGain();
-
-        osc.type = 'square';
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.exponentialRampToValueAtTime(volume, t + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-
-        osc.connect(gain);
-        gain.connect(c.destination);
-        osc.start(t);
-        osc.stop(t + duration + 0.05);
-    }
-
-    function alarmBurst() {
-        try {
-            tone(988, 0, 0.16, 0.2);
-            tone(1319, 0.22, 0.16, 0.2);
-            tone(988, 0.44, 0.16, 0.2);
-            tone(1319, 0.66, 0.3, 0.2);
-        } catch (error) { /* abaikan */ }
-    }
-
-    function startAlarm() {
-        stopAlarm(true);
-        alarmCount = 0;
-        alarmBurst();
-
-        // Berulang tiap 1,6 detik, berhenti otomatis setelah ±20 detik.
-        alarmId = setInterval(() => {
-            alarmCount++;
-            if (alarmCount >= 12) stopAlarm();
-            else alarmBurst();
-        }, 1600);
-
-        renderTimer();
-    }
-
-    function stopAlarm(silent) {
-        if (alarmId) clearInterval(alarmId);
-        alarmId = null;
-        if (!silent) renderTimer();
-    }
-
-    function fmtTime(s) {
-        return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
-    }
-
-    function renderTimer() {
-        const running = timerId !== null;
-        const ringing = alarmId !== null;
-
-        setText('timerTime', fmtTime(timerLeft));
-
-        const bar = $('timerBar');
-        if (bar) bar.style.width = ((timerTotal - timerLeft) / timerTotal * 100) + '%';
-
-        const box = $('timerBox');
-        if (box) {
-            box.classList.toggle('running', running);
-            box.classList.toggle('alarm', ringing);
-        }
-
-        // Isi tombol dibangun ulang, tidak bergantung struktur HTML.
-        const toggle = $('timerToggle');
-        if (toggle) {
-            const label = ringing ? 'Matikan alarm'
-                : running ? 'Jeda'
-                : (timerLeft < timerTotal && timerLeft > 0 ? 'Lanjut' : 'Mulai fokus');
-            const icon = ringing ? '■' : running ? '❚❚' : '▶';
-            toggle.innerHTML = label + ' <span aria-hidden="true">' + icon + '</span>';
-        }
-
-        document.title = ringing
-            ? '⏰ Waktu habis! | WebDev LMS'
-            : running ? fmtTime(timerLeft) + ' · Fokus | WebDev LMS' : 'Dashboard | WebDev LMS';
-    }
-
-    function stopTimer() {
-        if (timerId) clearInterval(timerId);
-        timerId = null;
-    }
-
-    function finishTimer() {
-        stopTimer();
-        timerLeft = 0;
-        setText('timerLabel', 'Waktu habis! Sesi selesai, hebat!');
-        confetti(110);
-        showToast('Waktu habis! Matikan alarm lalu istirahat sebentar.');
-        startAlarm();
-    }
-
-    function tick() {
-        const remaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
-
-        if (remaining !== timerLeft) {
-            timerLeft = remaining;
-            renderTimer();
-        }
-
-        if (remaining <= 0) finishTimer();
-    }
-
-    function setDuration(minutes) {
-        stopTimer();
-        stopAlarm(true);
-
-        timerTotal = minutes * 60;
-        timerLeft = timerTotal;
-        setText('timerLabel', 'Durasi ' + minutes + ' menit. Tekan mulai!');
-
-        document.querySelectorAll('.timer-preset').forEach(btn => {
-            btn.classList.toggle('active', Number(btn.dataset.min) === minutes);
-        });
-
-        renderTimer();
-    }
-
-    function applyCustomTime() {
-        const input = $('timerCustom');
-        if (!input) return;
-        const minutes = Math.floor(Number(input.value));
-
-        if (!Number.isFinite(minutes) || minutes < 1 || minutes > 180) {
-            showToast('Masukkan durasi 1 sampai 180 menit.');
-            input.focus();
-            return;
-        }
-
-        setDuration(minutes);
-        showToast('Timer diatur ke ' + minutes + ' menit.');
-    }
-
-    on('timerToggle', 'click', () => {
-        getAudio();
-
-        // Alarm berbunyi: matikan dan siapkan sesi baru.
-        if (alarmId !== null) {
-            stopAlarm(true);
-            timerLeft = timerTotal;
-            setText('timerLabel', 'Pilih durasi lalu mulai');
-            renderTimer();
-            return;
-        }
-
-        // Sedang berjalan: jeda.
-        if (timerId !== null) {
-            stopTimer();
-            setText('timerLabel', 'Dijeda. Tekan lanjut kapan saja.');
-            renderTimer();
-            return;
-        }
-
-        if (timerLeft <= 0) timerLeft = timerTotal;
-
-        endTime = Date.now() + timerLeft * 1000;
-        timerId = setInterval(tick, 250);
-        setText('timerLabel', 'Fokus! Jangan buka tab lain ✦');
-        renderTimer();
-    });
-
-    on('timerReset', 'click', () => {
-        stopTimer();
-        stopAlarm(true);
-        timerLeft = timerTotal;
-        setText('timerLabel', 'Pilih durasi lalu mulai');
-        renderTimer();
-    });
-
-    on('timerPresets', 'click', event => {
-        const btn = event.target.closest('[data-min]');
-        if (btn) setDuration(Number(btn.dataset.min));
-    });
-
-    on('timerSet', 'click', applyCustomTime);
-
-    on('timerCustom', 'keydown', event => {
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            applyCustomTime();
-        }
-    });
+ 
 
     /* ==========================
        HERO: EFEK MENGETIK
@@ -916,12 +710,11 @@ async function loadReflection() {
 
     window.addEventListener('storage', refreshAll);        // perubahan dari tab lain
     window.addEventListener('pageshow', refreshAll);       // tombol Back / bfcache
-    document.addEventListener('visibilitychange', () => {  // kembali ke tab ini
-        if (!document.hidden) {
-            refreshAll();
-            if (timerId !== null) tick();
-        }
-    });
+    document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+        refreshAll();
+    }
+});
 
     window.addEventListener('resize', sizeCanvas);
 
@@ -935,6 +728,6 @@ async function loadReflection() {
     loadDashboardTargets();
     loadReflection();
 
-    renderTimer();
     typeLoop();
+
 })();

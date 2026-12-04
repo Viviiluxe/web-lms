@@ -8,14 +8,57 @@
 <link rel="stylesheet" href="{{ asset('css/admin-detail.css') }}">
 
 @php
+    $isTantangan = fn ($key) => str_contains(strtolower((string) $key), 'challenge')
+        || str_contains(strtolower((string) $key), 'tantangan');
+
+    // Kuis murni = baris quiz_results tanpa key tantangan.
+    $kuisRows = $student->quizResults->reject(fn ($r) => $isTantangan($r->quiz_key));
+
+    // Tantangan bisa tercatat di quiz_results ATAU di user_progress (module_key challenge:*).
+    $tantanganQuiz = $student->quizResults->filter(fn ($r) => $isTantangan($r->quiz_key));
+    $tantanganProgress = $student->progress
+        ->filter(fn ($p) => $isTantangan($p->module_key) && $p->is_completed);
+
+    $totalKuisMurni = $kuisRows->count();
+    $totalTantangan = $tantanganQuiz->count() + $tantanganProgress->count();
+    $totalPaket     = $totalKuisMurni + $totalTantangan;
+
+    $nilaiTercatat = $kuisRows->pluck('score')
+        ->concat($tantanganQuiz->pluck('score'))
+        ->filter(fn ($v) => $v !== null);
+    $rataPaket = $nilaiTercatat->count() > 0 ? round($nilaiTercatat->avg(), 1) : 0;
+
+    // Riwayat gabungan kuis + tantangan, urut terbaru.
+    $riwayatPaket = $kuisRows->map(fn ($r) => [
+            'nama' => $r->quiz_key, 'jenis' => 'kuis',
+            'benar' => $r->correct_answers, 'soal' => $r->total_questions,
+            'nilai' => $r->score, 'tanggal' => $r->completed_at,
+            'ts' => $r->completed_at ? $r->completed_at->getTimestamp() : 0,
+        ])
+        ->concat($tantanganQuiz->map(fn ($r) => [
+            'nama' => $r->quiz_key, 'jenis' => 'tantangan',
+            'benar' => $r->correct_answers, 'soal' => $r->total_questions,
+            'nilai' => $r->score, 'tanggal' => $r->completed_at,
+            'ts' => $r->completed_at ? $r->completed_at->getTimestamp() : 0,
+        ]))
+        ->concat($tantanganProgress->map(fn ($p) => [
+            'nama' => $p->module_key, 'jenis' => 'tantangan',
+            'benar' => null, 'soal' => null, 'nilai' => null,
+            'tanggal' => $p->completed_at,
+            'ts' => $p->completed_at ? \Carbon\Carbon::parse($p->completed_at)->getTimestamp() : 0,
+        ]))
+        ->sortByDesc('ts')->values();
+@endphp
+
+@php
     // ---- Nilai aman (null dari controller tidak membuat halaman error) ----
     $totalMaterials     = (int) ($totalMaterials ?? 0);
     $completedMaterials = (int) ($completedMaterials ?? 0);
     $totalPoints        = (int) ($totalPoints ?? 0);
-    $averageQuizScore   = round((float) ($averageQuizScore ?? 0), 1);
-    $avgRing            = min(100, max(0, $averageQuizScore));
+    $averageQuizScore   = $rataPaket;
+    $avgRing            = min(100, max(0, $rataPaket));
 
-    $quizCount = $student->quizResults->count();
+    $quizCount = $totalPaket;
     $gameCount = $student->gameResults->count();
 
     $materialPct = $totalMaterials > 0
@@ -138,16 +181,16 @@
 
         <article class="dt-stat">
             <div class="dt-stat-top">
-                <span>Total kuis</span>
+                <span>Kuis & tantangan</span>
                 <div class="dt-ico ico-green"><svg class="ic" width="20" height="20"><use href="#i-check"/></svg></div>
             </div>
-            <p class="dt-stat-val" data-count="{{ $quizCount }}">0</p>
-            <small>percobaan kuis</small>
+            <p class="dt-stat-val" data-count="{{ $totalPaket }}">0</p>
+            <small>{{ $totalKuisMurni }} kuis · {{ $totalTantangan }} tantangan selesai</small>
         </article>
 
         <article class="dt-stat">
             <div class="dt-stat-top">
-                <span>Rata-rata nilai kuis</span>
+                <span>Rata-rata nilai kuis & tantangan</span>
                 <div class="dt-ico ico-pink"><svg class="ic" width="20" height="20"><use href="#i-chart"/></svg></div>
             </div>
             <p class="dt-stat-val">
@@ -186,7 +229,7 @@
     {{-- ============ MENU LONCAT ============ --}}
     <nav class="dt-jump" aria-label="Lompat ke bagian">
         <a href="#sec-materi">Materi</a>
-        <a href="#sec-kuis">Kuis</a>
+        <a href="#sec-kuis">Kuis & Tantangan</a>
         <a href="#sec-game">Game</a>
         <a href="#sec-poin">Poin</a>
         <a href="#sec-target">Target</a>
@@ -269,21 +312,22 @@
         </div>
     </section>
 
-    {{-- ============ KUIS ============ --}}
+    {{-- ============ KUIS & TANTANGAN ============ --}}
     <section class="dt-panel" id="sec-kuis">
         <header class="dt-panel-head">
             <div>
-                <h3><svg class="ic" width="20" height="20"><use href="#i-check"/></svg> Riwayat kuis</h3>
-                <p>Hasil pengerjaan kuis mahasiswa.</p>
+                <h3><svg class="ic" width="20" height="20"><use href="#i-check"/></svg> Riwayat kuis & tantangan</h3>
+                <p>Hasil pengerjaan kuis dan coding challenge mahasiswa.</p>
             </div>
-            <span class="dt-badge">{{ $quizCount }} kuis</span>
+            <span class="dt-badge">{{ $totalPaket }} selesai</span>
         </header>
 
         <div class="dt-table-wrap">
             <table class="dt-table">
                 <thead>
                     <tr>
-                        <th>Nama kuis</th>
+                        <th>Nama</th>
+                        <th>Jenis</th>
                         <th>Benar</th>
                         <th>Total soal</th>
                         <th>Nilai</th>
@@ -291,23 +335,33 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($student->quizResults->sortByDesc('completed_at') as $quiz)
+                    @forelse ($riwayatPaket as $row)
                         @php
-                            $scorePercent = $quiz->total_questions > 0
-                                ? round(($quiz->correct_answers / $quiz->total_questions) * 100)
-                                : 0;
-                            $scoreClass = $scorePercent >= 80 ? 'score-high' : ($scorePercent >= 60 ? 'score-mid' : 'score-low');
+                            $scoreClass = $row['nilai'] === null ? '' : ($row['nilai'] >= 80 ? 'score-high' : ($row['nilai'] >= 60 ? 'score-mid' : 'score-low'));
                         @endphp
                         <tr>
-                            <td><strong>{{ $pretty($quiz->quiz_key) }}</strong></td>
-                            <td>{{ $quiz->correct_answers }}</td>
-                            <td>{{ $quiz->total_questions }}</td>
-                            <td><span class="dt-score {{ $scoreClass }}">{{ $quiz->score ?? $scorePercent }}</span></td>
-                            <td>{{ $fmtDate($quiz->completed_at) }}</td>
+                            <td><strong>{{ $pretty($row['nama']) }}</strong></td>
+                            <td>
+                                @if ($row['jenis'] === 'tantangan')
+                                    <span class="dt-pill" style="background:#EDE9FE;color:#7C3AED">Tantangan</span>
+                                @else
+                                    <span class="dt-pill pill-ok">Kuis</span>
+                                @endif
+                            </td>
+                            <td>{{ $row['benar'] ?? '-' }}</td>
+                            <td>{{ $row['soal'] ?? '-' }}</td>
+                            <td>
+                                @if ($row['nilai'] !== null)
+                                    <span class="dt-score {{ $scoreClass }}">{{ $row['nilai'] }}</span>
+                                @else
+                                    <span class="dt-muted">selesai</span>
+                                @endif
+                            </td>
+                            <td>{{ $fmtDate($row['tanggal']) }}</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5"><div class="dt-empty"><svg class="ic" width="40" height="40"><use href="#i-check"/></svg><p>Belum ada hasil kuis yang tercatat.</p></div></td>
+                            <td colspan="6"><div class="dt-empty"><svg class="ic" width="40" height="40"><use href="#i-check"/></svg><p>Belum ada hasil kuis atau tantangan yang tercatat.</p></div></td>
                         </tr>
                     @endforelse
                 </tbody>

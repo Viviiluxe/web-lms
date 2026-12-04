@@ -21,6 +21,7 @@ class MateriProgressController extends Controller
         $action = $validated['action'];
 
         return DB::transaction(function () use ($userId, $moduleKey, $action) {
+
             $progress = UserProgress::firstOrCreate(
                 [
                     'user_id' => $userId,
@@ -32,40 +33,46 @@ class MateriProgressController extends Controller
             );
 
             if ($action === 'complete') {
+
+                // Pastikan progres tersimpan sebagai selesai.
                 if (!$progress->is_completed) {
                     $progress->update([
                         'is_completed' => true,
                         'completed_at' => now(),
                     ]);
-
-                    PointTransaction::firstOrCreate(
-                        [
-                            'user_id' => $userId,
-                            'reference_key' => 'materi-' . $moduleKey,
-                        ],
-                        [
-                            'activity_type' => 'materi',
-                            'points' => 20,
-                            'description' => 'Menyelesaikan modul ' . $moduleKey,
-                        ]
-                    );
                 }
+
+                // Pastikan transaksi poin tersedia,
+                // termasuk jika progres sudah selesai sebelumnya.
+                PointTransaction::firstOrCreate(
+                    [
+                        'user_id' => $userId,
+                        'reference_key' => 'materi-' . $moduleKey,
+                    ],
+                    [
+                        'activity_type' => 'materi',
+                        'points' => 20,
+                        'description' => 'Menyelesaikan modul ' . $moduleKey,
+                    ]
+                );
             }
 
             if ($action === 'undo') {
+
                 if ($progress->is_completed) {
                     $progress->update([
                         'is_completed' => false,
                         'completed_at' => null,
                     ]);
-
-                    PointTransaction::where('user_id', $userId)
-                        ->where('reference_key', 'materi-' . $moduleKey)
-                        ->delete();
                 }
+
+                PointTransaction::where('user_id', $userId)
+                    ->where('reference_key', 'materi-' . $moduleKey)
+                    ->delete();
             }
 
             if ($action === 'quiz_correct') {
+
                 PointTransaction::firstOrCreate(
                     [
                         'user_id' => $userId,
@@ -82,7 +89,8 @@ class MateriProgressController extends Controller
             return response()->json([
                 'success' => true,
                 'completed' => (bool) $progress->fresh()->is_completed,
-                'points' => PointTransaction::where('user_id', $userId)->sum('points'),
+                'points' => PointTransaction::where('user_id', $userId)
+                    ->sum('points'),
             ]);
         });
     }

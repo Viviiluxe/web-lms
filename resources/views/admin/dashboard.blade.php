@@ -10,9 +10,24 @@
     $totalMahasiswa     = (int) ($totalMahasiswa ?? 0);
     $materiSelesai      = (int) ($materiSelesai ?? 0);
     $totalAktivitasGame = (int) ($totalAktivitasGame ?? 0);
-    $rataRataKuis       = round((float) ($rataRataKuis ?? 0), 1);
-    $skorRing           = min(100, max(0, $rataRataKuis));
-    $hariIni            = now()->locale('id')->translatedFormat('l, d F Y');
+
+    // ---- Paket kuis & tantangan (logika sama dengan detail mahasiswa) ----
+    $isTantangan = fn ($key) => str_contains(strtolower((string) $key), 'challenge')
+        || str_contains(strtolower((string) $key), 'tantangan');
+    $normKey = fn ($key) => preg_replace('/[^a-z0-9]/', '', strtolower((string) $key));
+
+    $quizSemua       = \App\Models\QuizResult::query()->get();
+    $progressSelesai = \App\Models\UserProgress::query()->where('is_completed', true)->get();
+
+    $totalKuis      = $quizSemua->reject(fn ($r) => $isTantangan($r->quiz_key))->count();
+    $totalTantangan = $quizSemua->filter(fn ($r) => $isTantangan($r->quiz_key))->pluck('quiz_key')
+        ->concat($progressSelesai->filter(fn ($p) => $isTantangan($p->module_key))->pluck('module_key'))
+        ->map($normKey)->unique()->count();
+    $totalPaket = $totalKuis + $totalTantangan;
+
+    $rataRataKuis = round((float) ($quizSemua->avg('score') ?? 0), 1);
+    $skorRing     = min(100, max(0, $rataRataKuis));
+    $hariIni      = now()->locale('id')->translatedFormat('l, d F Y');
 @endphp
 
 {{-- ============ HERO ============ --}}
@@ -60,6 +75,7 @@
                 <code class="code-indent"><span class="code-tag">&lt;panel&gt;</span></code>
                 <code class="code-indent-2">monitoring: <span class="code-val">active</span></code>
                 <code class="code-indent-2">students: <span class="code-val">{{ $totalMahasiswa }}</span></code>
+                <code class="code-indent-2">packages: <span class="code-val">{{ $totalPaket }}</span></code>
                 <code class="code-indent"><span class="code-tag">&lt;/panel&gt;</span></code>
                 <code><span class="code-tag">&lt;/admin&gt;</span></code>
             </div>
@@ -80,10 +96,14 @@
         <p>Gambaran umum aktivitas pembelajaran mahasiswa.</p>
     </div>
 
-    <button type="button" class="btn-filter" id="refreshStats">
-        <svg class="refresh-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-        Muat ulang
-    </button>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span class="panel-badge">{{ $totalPaket }} kuis & tantangan</span>
+
+        <button type="button" class="btn-filter" id="refreshStats">
+            <svg class="refresh-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            Muat ulang
+        </button>
+    </div>
 </div>
 
 <div class="stats-grid">
@@ -112,7 +132,7 @@
 
     <article class="stat-card">
         <div class="stat-header">
-            <span class="stat-label">Rata-rata nilai kuis</span>
+            <span class="stat-label">Rata-rata nilai kuis & tantangan</span>
             <div class="stat-icon-wrap icon-quiz" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>
             </div>
@@ -120,7 +140,7 @@
         <p class="stat-value">
             <span data-count="{{ $rataRataKuis }}" data-decimals="1">0</span><span class="stat-suffix">/100</span>
         </p>
-        <small class="stat-sub">Rata-rata seluruh hasil kuis</small>
+        <small class="stat-sub">{{ $totalKuis }} kuis · {{ $totalTantangan }} tantangan tercatat</small>
 
         <div class="stat-score-ring" aria-hidden="true">
             <svg width="44" height="44" viewBox="0 0 36 36">

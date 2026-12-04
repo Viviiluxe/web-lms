@@ -399,6 +399,7 @@
     <!-- CodeMirror Editor -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+    <link rel="stylesheet" href="{{ asset('css/pomodoro.css') }}">
 </head>
 
 <body class="materi-page">
@@ -830,6 +831,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
 
 <script src="{{ asset('js/materi.js') }}?v={{ @filemtime(public_path('js/materi.js')) }}"></script>
+<script src="{{ asset('js/pomodoro.js') }}?v={{ @filemtime(public_path('js/pomodoro.js')) }}"></script>
 
 </body>
 </html>

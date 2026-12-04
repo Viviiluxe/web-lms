@@ -16,6 +16,8 @@
 
     <link rel="stylesheet" href="{{ asset('css/materi.css') }}">
     <link rel="stylesheet" href="{{ asset('css/kuis.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pomodoro.css') }}">
+
 </head>
 
 <body class="materi-page quiz-page">
@@ -660,6 +662,7 @@ window.QUIZ_PAGE = {
 
 <!-- JAVASCRIPT TERPISAH -->
 <script src="{{ asset('js/kuis.js') }}" defer></script>
+<script src="{{ asset('js/pomodoro.js') }}?v={{ @filemtime(public_path('js/pomodoro.js')) }}"></script>
 
 </body>
 </html>

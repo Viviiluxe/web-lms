@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Leaderboard | WebDev LMS</title>
     <link rel="stylesheet" href="{{ asset('css/leaderboard.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pomodoro.css') }}">
 </head>
 <body data-user="{{ auth()->user()->name ?? 'Pengguna' }}">
 
@@ -250,5 +251,6 @@
 </script>
 
 <script src="{{ asset('js/leaderboard.js') }}"></script>
+<script src="{{ asset('js/pomodoro.js') }}?v={{ @filemtime(public_path('js/pomodoro.js')) }}"></script>
 </body>
 </html>

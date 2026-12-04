@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Target & Refleksi | WebDev LMS</title>
     <link rel="stylesheet" href="{{ asset('css/target-refleksi.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pomodoro.css') }}">
 </head>
 <body data-user="{{ auth()->id() ?? 'guest' }}">
 
@@ -465,6 +466,7 @@
 <div class="srl-toast" id="srlToast" role="status" aria-live="polite"></div>
 
 <script src="{{ asset('js/target-refleksi.js') }}"></script>
+<script src="{{ asset('js/pomodoro.js') }}?v={{ @filemtime(public_path('js/pomodoro.js')) }}"></script>
 
 </body>
 </html>

@@ -11,13 +11,37 @@
     // ---- Nilai aman: null dari controller tidak membuat halaman error ----
     $totalStudents     = (int) ($totalStudents ?? 0);
     $completedMaterials = (int) ($completedMaterials ?? 0);
-    $averageQuizScore  = (float) ($averageQuizScore ?? 0);
-    $totalQuizAttempts = (int) ($totalQuizAttempts ?? 0);
     $totalGamePlays    = (int) ($totalGamePlays ?? 0);
     $totalPoints       = (int) ($totalPoints ?? 0);
     $completedTargets  = (int) ($completedTargets ?? 0);
     $totalTargets      = (int) ($totalTargets ?? 0);
     $totalReflections  = (int) ($totalReflections ?? 0);
+
+    // ---- Paket kuis & tantangan (logika sama dengan detail mahasiswa) ----
+    $isTantangan = fn ($key) => str_contains(strtolower((string) $key), 'challenge')
+        || str_contains(strtolower((string) $key), 'tantangan');
+    $normKey = fn ($key) => preg_replace('/[^a-z0-9]/', '', strtolower((string) $key));
+
+    $quizSemua       = \App\Models\QuizResult::query()->get();
+    $progressSelesai = \App\Models\UserProgress::query()->where('is_completed', true)->get();
+
+    $totalKuis      = $quizSemua->reject(fn ($r) => $isTantangan($r->quiz_key))->count();
+    $totalTantangan = $quizSemua->filter(fn ($r) => $isTantangan($r->quiz_key))->pluck('quiz_key')
+        ->concat($progressSelesai->filter(fn ($p) => $isTantangan($p->module_key))->pluck('module_key'))
+        ->map($normKey)->unique()->count();
+    $totalPaket = $totalKuis + $totalTantangan;
+
+    $totalQuizAttempts = $totalPaket;
+    $averageQuizScore  = round((float) ($quizSemua->avg('score') ?? 0), 1);
+
+    $paketUntuk = function ($student) use ($isTantangan, $normKey) {
+        $kuis = $student->quizResults->reject(fn ($r) => $isTantangan($r->quiz_key))->count();
+        $tantangan = $student->quizResults->filter(fn ($r) => $isTantangan($r->quiz_key))->pluck('quiz_key')
+            ->concat($student->progress->filter(fn ($p) => $isTantangan($p->module_key) && $p->is_completed)->pluck('module_key'))
+            ->map($normKey)->unique()->count();
+
+        return $kuis + $tantangan;
+    };
 
     $n   = fn ($value, $dec = 0) => number_format((float) $value, $dec, ',', '.');
     $pct = fn ($part, $whole) => $whole > 0 ? min(100, round(($part / $whole) * 100)) : 0;
@@ -28,7 +52,8 @@
     $cards = [
         ['label' => 'Total mahasiswa',       'value' => $n($totalStudents),      'sub' => 'Akun mahasiswa terdaftar',                         'icon' => 'users',  'tone' => 'pink'],
         ['label' => 'Materi diselesaikan',   'value' => $n($completedMaterials), 'sub' => 'Total modul selesai',                              'icon' => 'book',   'tone' => 'blue'],
-        ['label' => 'Rata-rata nilai kuis',  'value' => $n($averageQuizScore, 1), 'sub' => 'Dari ' . $n($totalQuizAttempts) . ' pengerjaan kuis', 'icon' => 'check',  'tone' => 'green', 'bar' => $quizPct],
+        ['label' => 'Kuis & tantangan selesai', 'value' => $n($totalPaket),      'sub' => $n($totalKuis) . ' kuis · ' . $n($totalTantangan) . ' tantangan', 'icon' => 'check', 'tone' => 'green'],
+        ['label' => 'Rata-rata nilai kuis & tantangan', 'value' => $n($averageQuizScore, 1), 'sub' => 'Dari ' . $n($totalQuizAttempts) . ' pengerjaan', 'icon' => 'chart', 'tone' => 'pink', 'bar' => $quizPct],
         ['label' => 'Aktivitas game',        'value' => $n($totalGamePlays),     'sub' => 'Total permainan tercatat',                         'icon' => 'game',   'tone' => 'amber'],
         ['label' => 'Total poin',            'value' => $n($totalPoints),        'sub' => 'Poin gamifikasi mahasiswa',                        'icon' => 'star',   'tone' => 'gold'],
         ['label' => 'Target belajar',        'value' => $n($completedTargets) . ' / ' . $n($totalTargets), 'sub' => 'Target yang telah diselesaikan', 'icon' => 'target', 'tone' => 'purple', 'bar' => $targetPct],
@@ -41,6 +66,7 @@
     <symbol id="r-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
     <symbol id="r-book" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></symbol>
     <symbol id="r-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="r-chart" viewBox="0 0 24 24"><path d="M12 20V10M18 20V4M6 20v-4"/></symbol>
     <symbol id="r-game" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4"/><circle cx="15.5" cy="11" r=".8"/><circle cx="18" cy="13" r=".8"/></symbol>
     <symbol id="r-star" viewBox="0 0 24 24"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></symbol>
     <symbol id="r-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
@@ -132,7 +158,7 @@
                     <tr>
                         <th data-type="text"><button type="button">Mahasiswa <svg class="ic" width="13" height="13" aria-hidden="true"><use href="#r-sort"/></svg></button></th>
                         <th data-type="num"><button type="button">Materi selesai <svg class="ic" width="13" height="13" aria-hidden="true"><use href="#r-sort"/></svg></button></th>
-                        <th data-type="num"><button type="button">Kuis <svg class="ic" width="13" height="13" aria-hidden="true"><use href="#r-sort"/></svg></button></th>
+                        <th data-type="num"><button type="button">Kuis & tantangan <svg class="ic" width="13" height="13" aria-hidden="true"><use href="#r-sort"/></svg></button></th>
                         <th data-type="num"><button type="button">Rata-rata nilai <svg class="ic" width="13" height="13" aria-hidden="true"><use href="#r-sort"/></svg></button></th>
                         <th data-type="num"><button type="button">Game <svg class="ic" width="13" height="13" aria-hidden="true"><use href="#r-sort"/></svg></button></th>
                         <th data-type="num"><button type="button">Poin <svg class="ic" width="13" height="13" aria-hidden="true"><use href="#r-sort"/></svg></button></th>
@@ -149,6 +175,7 @@
                             $tDone      = (int) $student->completed_targets;
                             $tTotal     = (int) $student->learning_targets_count;
                             $points     = (int) ($student->total_points ?? 0);
+                            $paket      = $paketUntuk($student);
                         @endphp
 
                         <tr data-search="{{ mb_strtolower($student->name . ' ' . $student->email) }}">
@@ -168,8 +195,8 @@
                                 <span class="rk-chip chip-blue">{{ $n($student->completed_materials) }}</span>
                             </td>
 
-                            <td data-sort="{{ (int) $student->quiz_results_count }}">
-                                {{ $n($student->quiz_results_count) }}
+                            <td data-sort="{{ $paket }}">
+                                {{ $n($paket) }}
                             </td>
 
                             <td data-sort="{{ $avg !== null ? $avg : -1 }}">

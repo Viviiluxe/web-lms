@@ -91,20 +91,20 @@ Route::middleware(['auth', 'mahasiswa'])->group(function () {
             ->where('user_id', $userId)
             ->sum('points');
 
-        // KUIS DAN TANTANGAN
-        $quizRows = DB::table('quiz_results')
-            ->where('user_id', $userId)
-            ->pluck('quiz_key');
+       // KUIS DAN TANTANGAN
 
-        $isTantangan = fn ($key) =>
-            str_contains(strtolower((string) $key), 'challenge') ||
-            str_contains(strtolower((string) $key), 'tantangan');
+// Hitung jumlah kuis dari tabel quiz_results
+$dbKuis = DB::table('quiz_results')
+    ->where('user_id', $userId)
+    ->count();
 
-        $dbTantangan = $quizRows->filter($isTantangan)->count();
-        $dbKuis = $quizRows->reject($isTantangan)->count();
+// Hitung jumlah tantangan dari tabel game_results
+$dbTantangan = DB::table('game_results')
+    ->where('user_id', $userId)
+    ->count();
 
-        $totalQuizChallenge = $dbKuis + $dbTantangan;
-
+// Total seluruh kuis dan tantangan
+$totalQuizChallenge = $dbKuis + $dbTantangan;
         // TARGET BELAJAR
         $targetTotal = DB::table('learning_targets')
             ->where('user_id', $userId)
